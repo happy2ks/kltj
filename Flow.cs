@@ -36,18 +36,18 @@ class Flow {
  if(b.Width!=1920||b.Height!=1080)throw new Exception("需要1920×1080画面");
  return DigitRow(b,6,ref check)+","+DigitRow(b,54,ref check);}
  }
- static string Fetch(int id,NetworkCredential cred,ref bool check){
- Uri u=new Uri("http://126.10.6."+id+"/ISAPI/Streaming/channels/101/picture");
+ static string Fetch(string host,NetworkCredential cred,ref bool check){
+ Uri u=new Uri("http://"+host+"/ISAPI/Streaming/channels/101/picture");
  HttpWebRequest q=(HttpWebRequest)WebRequest.Create(u);
  CredentialCache cc=new CredentialCache();cc.Add(u,"Digest",cred);
  q.Credentials=cc;q.Proxy=null;q.AllowAutoRedirect=false;q.Timeout=10000;q.ReadWriteTimeout=10000;
  using(WebResponse r=q.GetResponse())using(Stream st=r.GetResponseStream())return ReadPic(st,ref check);
  }
- static string ReadGate(int id,NetworkCredential cred){
+ static string ReadGate(string host,NetworkCredential cred){
  string last="",err="复核不一致";
  for(int a=0;a<3;a++){
  if(a>0)System.Threading.Thread.Sleep(600);
- try{bool check=false;string v=Fetch(id,cred,ref check);if(!check||last==v)return v;last=v;}
+ try{bool check=false;string v=Fetch(host,cred,ref check);if(!check||last==v)return v;last=v;}
  catch(Exception ex){last="";err=ex.Message;if(err.Contains("401")||err.Contains("403"))break;}
  }throw new Exception(err);
  }
@@ -123,20 +123,24 @@ class Flow {
  static string Run(bool sync,out int code){
  code=0;
  if(sync){Report();if(pending){code=1;return reportNote;}return "已同步 Excel，没有新增记录。"+reportNote;}
- string user="",pwd="";
+ string user="",pwd="";string[] cam={"","",""};
  foreach(string line in File.ReadAllLines(P("config.ini"),Encoding.UTF8)){
  int i=line.IndexOf('=');if(i<1)continue;
  string key=line.Substring(0,i).Trim().ToLowerInvariant();
  if(key=="username")user=line.Substring(i+1).Trim();
  if(key=="password")pwd=line.Substring(i+1);
+ if(key=="ip1")cam[0]=line.Substring(i+1).Trim();
+ if(key=="ip2")cam[1]=line.Substring(i+1).Trim();
+ if(key=="ip3")cam[2]=line.Substring(i+1).Trim();
  }
  if(user==""||pwd=="")throw new Exception("请填写 config.ini 中的账号和密码。");
+ for(int n=0;n<3;n++)if(cam[n]=="")throw new Exception("请填写 config.ini 中的摄像机地址 IP"+(n+1)+"。");
  var cred=new NetworkCredential(user,pwd);
  var missing=new List<string>();string[] row=new string[10];
  row[0]=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
  int a=0,b=0;var log=new StringBuilder();log.AppendLine(row[0]);
  for(int i=0;i<3;i++){
- try{string[] pair=ReadGate(47+i,cred).Split(',');
+ try{string[] pair=ReadGate(cam[i],cred).Split(',');
  row[1+2*i]=pair[0];row[2+2*i]=pair[1];a+=Int32.Parse(pair[0]);b+=Int32.Parse(pair[1]);
  log.AppendLine(names[i]+"  进店 "+pair[0]+"  出店 "+pair[1]);}
  catch(Exception ex){missing.Add(names[i]);log.AppendLine(names[i]+"  "+ex.Message);}}
