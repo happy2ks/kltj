@@ -136,6 +136,14 @@ class Flow {
     catch{line+="（日志写入失败）";}
     ShowLine(line);
  }
+ static string Config(string key){
+    if(!File.Exists(P("config.ini")))return "";
+    foreach(string line in File.ReadAllLines(P("config.ini"),Encoding.UTF8)){
+        int i=line.IndexOf('=');if(i<1)continue;
+        if(line.Substring(0,i).Trim().ToLowerInvariant()==key)return line.Substring(i+1).Trim();
+    }
+    return "";
+ }
  static string[] ReadAll(){
     string user="",pwd="";
     foreach(string line in File.ReadAllLines(P("config.ini"),Encoding.UTF8)){
@@ -187,7 +195,6 @@ class Flow {
  }
  static readonly object copyLock=new object();
  static int version;
- const string Share=@"\\126.10.8.20\dsb\监控客流";
  [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
  static extern bool MoveFileEx(string source,string target,int flags);
  static string Publish(string folder,byte[] data,int ticket){
@@ -208,11 +215,13 @@ class Flow {
  }
  static void Backup(){
     try{
+        string share=Config("backup");
+        if(share==""){Log("未配置备份目录，跳过共享备份（本地已保存）。");return;}
         int ticket=System.Threading.Interlocked.Increment(ref version);
         byte[] data=File.ReadAllBytes(P("客流记录.xlsx"));
         System.Threading.ThreadPool.QueueUserWorkItem(delegate{
             string msg;
-            try{msg=Publish(Share,data,ticket);}
+            try{msg=Publish(share,data,ticket);}
             catch(Exception ex){msg="共享备份跳过，本地已保存。"+ex.Message;}
             try{Log(msg);}catch(InvalidOperationException){}
         });
