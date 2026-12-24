@@ -120,10 +120,29 @@ class Flow {
  }finally{try{if(File.Exists(temp))File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
  }
 
- static readonly int[] Hours={10,12,15,18,20,23};
+ static string Clock(int m){return (m/60).ToString("00")+":"+(m%60).ToString("00");}
+ static int[] Schedule(){
+    string v=Config("times");
+    if(v=="")throw new Exception("请在 config.ini 中填写采集时间点 Times，例如 Times=10:00,12:00,15:00,18:00,20:00,23:00");
+    var list=new List<int>();
+    foreach(string s in v.Split(',')){
+        string p=s.Trim();if(p=="")continue;
+        int c=p.IndexOf(':'),h,m;
+        if(c<0){if(!Int32.TryParse(p,out h)||h<0||h>23)throw new Exception("采集时间格式错误："+s);m=0;}
+        else{
+            if(!Int32.TryParse(p.Substring(0,c),out h)||!Int32.TryParse(p.Substring(c+1),out m))throw new Exception("采集时间格式错误："+s);
+            if(h<0||h>23||m<0||m>59)throw new Exception("采集时间超出范围："+s);
+        }
+        list.Add(h*60+m);
+    }
+    if(list.Count==0)throw new Exception("请填写采集时间点 Times");
+    list.Sort();
+    return list.ToArray();
+ }
  static DateTime Next(DateTime t){
-    foreach(int h in Hours)if(t.Date.AddHours(h)>=t)return t.Date.AddHours(h);
-    return t.Date.AddDays(1).AddHours(Hours[0]);
+    int[] a=Schedule();
+    foreach(int m in a){DateTime d=t.Date.AddMinutes(m);if(d>=t)return d;}
+    return t.Date.AddDays(1).AddMinutes(a[0]);
  }
  static DateTime First(DateTime now){
     DateTime minute=now.AddTicks(-(now.Ticks%TimeSpan.TicksPerMinute));
@@ -268,7 +287,7 @@ class Flow {
         Font=new Font("Microsoft YaHei",10);ClientSize=new Size(630,410);MinimumSize=new Size(590,390);
         BackColor=Color.White;
         Label plan=new Label();plan.SetBounds(20,16,595,32);
-        plan.Text="每日采集    10:00    12:00    15:00    18:00    20:00    23:00";
+        plan.Text="每日采集    "+String.Join("    ",Array.ConvertAll(Schedule(),m=>Clock(m)));
         plan.Font=new Font(Font.FontFamily,14,FontStyle.Bold);
         state.SetBounds(20,60,590,32);state.ForeColor=Color.Teal;
         history.SetBounds(20,96,590,256);history.Multiline=true;history.ReadOnly=true;
